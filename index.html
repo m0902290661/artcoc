@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>115 青綠未央 弘明美術教學參觀日</title>
+    <!-- 網站 Favicon 小圖示 -->
+    <link rel="icon" href="https://jsh.dafuntea.com/%E5%8E%BB%E8%83%8C%E7%9A%84%E4%B8%8B%E8%BC%89.png" type="image/png">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 10px 0;
+            font-family: sans-serif;
+            background-color: #f5f2e6;
+            position: relative;
+            min-height: 100vh;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: url('background.png');
+            background-size: cover;
+            background-position: center;
+            opacity: 0.2;
+            z-index: -1;
+        }
+        header { text-align: center; }
+        header img { height: 120px; max-width: 90%; object-fit: contain; }
+        
+        .btn-group {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+        .btn {
+            background-color: #e0dacb;
+            border: 1px solid #c5bea8;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 1px 2px 4px rgba(0,0,0,0.1);
+        }
+        .card-input-box {
+            text-align: center;
+            margin: 10px 0;
+        }
+        .card-input-box input {
+            padding: 6px 10px;
+            border-radius: 12px;
+            border: 1px solid #ccc;
+            text-align: center;
+            font-size: 14px;
+            width: 180px;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            max-width: 400px;
+            margin: 15px auto;
+            padding: 0 10px;
+        }
+        .stamp-box {
+            width: 100%;
+            height: 110px;
+            background-color: rgba(202, 197, 181, 0.7);
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            box-shadow: inset 1px 1px 3px rgba(0,0,0,0.1);
+        }
+        .stamp-box img {
+            max-width: 75%;
+            max-height: 70%;
+            object-fit: contain;
+            background: transparent;
+        }
+        .stamp-title {
+            font-size: 12px;
+            margin-top: 4px;
+            color: #444;
+            background: transparent;
+            font-weight: bold;
+        }
+        #qrcode-modal {
+            display: none;
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            text-align: center;
+            z-index: 99;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <img src="title.png" alt="弘明美術教學參觀日 青綠未央">
+    </header>
+
+    <div class="btn-group">
+        <button class="btn" onclick="showRewardQR()">顯示完成 QR Code</button>
+    </div>
+
+    <div class="card-input-box">
+        <label style="font-size: 14px; font-weight: bold;">集章卡代碼：</label>
+        <input type="text" id="card-id-input" placeholder="輸入代碼載入進度">
+        <button class="btn" style="padding: 5px 10px; font-size: 12px;" onclick="changeCardId()">載入</button>
+        <p style="margin: 5px 0 0 0; font-size: 14px;">集章進度：<span id="progress-display">載入中...</span></p>
+    </div>
+
+    <div class="grid" id="stamp-grid"></div>
+
+    <div id="qrcode-modal">
+        <h3 style="margin-top:0;">出示給工作人員核對</h3>
+        <div id="qrcode" style="display:flex; justify-content:center; margin:15px 0;"></div>
+        <button class="btn" onclick="document.getElementById('qrcode-modal').style.display='none'">關閉</button>
+    </div>
+
+    <script>
+        const clubsList = ["書法A", "陶藝金工", "書法B", "藍染", "水墨A", "應用美術", "水墨B", "竹編"];
+
+        async function callGASApi(payload) {
+            try {
+                const configRes = await fetch('api.json');
+                if (!configRes.ok) throw new Error("無法讀取 api.json");
+                const config = await configRes.json();
+                
+                const response = await fetch(config.gas_url, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                const textResult = await response.text();
+                return JSON.parse(textResult);
+            } catch (error) {
+                console.error("API 異常:", error);
+                return { status: "error", message: "無法連線至 API" };
+            }
+        }
+
+        let cardId = localStorage.getItem('user_card_id');
+        if (!cardId) {
+            cardId = 'CARD-' + Math.random().toString(36).substr(2, 7).toUpperCase();
+            localStorage.setItem('user_card_id', cardId);
+        }
+        document.getElementById('card-id-input').value = cardId;
+
+        function changeCardId() {
+            const inputVal = document.getElementById('card-id-input').value.trim();
+            if (inputVal) {
+                cardId = inputVal;
+                localStorage.setItem('user_card_id', cardId);
+                loadStamps();
+                alert('已載入卡號：' + cardId);
+            }
+        }
+
+        async function loadStamps() {
+            const data = await callGASApi({ action: "getStamps", cardId: cardId });
+            const grid = document.getElementById('stamp-grid');
+            grid.innerHTML = '';
+
+            const collectedClubs = data.clubs || [];
+            const reqCount = data.requiredStamps || 5;
+
+            document.getElementById('progress-display').innerText = `${collectedClubs.length} / ${reqCount} (滿 ${reqCount} 個可兌換)`;
+
+            clubsList.forEach(club => {
+                const box = document.createElement('div');
+                box.className = 'stamp-box';
+                
+                if (collectedClubs.includes(club)) {
+                    box.style.backgroundColor = 'rgba(224, 218, 208, 0.9)';
+                    box.innerHTML = `<img src="${club}.png" alt="${club}"><div class="stamp-title">${club}</div>`;
+                } else {
+                    box.innerHTML = `<div class="stamp-title">${club}</div>`;
+                }
+                grid.appendChild(box);
+            });
+        }
+
+        function showRewardQR() {
+            const modal = document.getElementById('qrcode-modal');
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+
+            const verifyUrl = `${window.location.origin}${window.location.pathname.replace('index.html', '')}admin.html?cardId=${cardId}`;
+            new QRCode(qrContainer, { text: verifyUrl, width: 160, height: 160 });
+            modal.style.display = 'block';
+        }
+
+        loadStamps();
+    </script>
+</body>
+</html>

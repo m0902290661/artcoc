@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>後台集章核對與註銷</title>
+    <!-- 網站 Favicon 小圖示 -->
+    <link rel="icon" href="https://jsh.dafuntea.com/%E5%8E%BB%E8%83%8C%E7%9A%84%E4%B8%8B%E8%BC%89.png" type="image/png">
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 20px 10px;
+            font-family: sans-serif;
+            background-color: #f5f2e6;
+            text-align: center;
+            position: relative;
+            min-height: 100vh;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: url('background.png');
+            background-size: cover;
+            background-position: center;
+            opacity: 0.2;
+            z-index: -1;
+        }
+        header img { height: 100px; max-width: 90%; object-fit: contain; }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.85);
+            max-width: 420px;
+            margin: 15px auto;
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .btn {
+            background-color: #d8d2be;
+            border: 1px solid #b5af9c;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            margin: 5px;
+        }
+        .btn-danger {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+        }
+
+        input[type="text"] {
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            width: 70%;
+            font-size: 16px;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        #reader {
+            width: 100%;
+            max-width: 320px;
+            margin: 10px auto;
+            border-radius: 12px;
+            overflow: hidden;
+            display: none;
+        }
+
+        #status-msg {
+            margin-top: 15px;
+            font-size: 16px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <img src="title.png" alt="標頭圖片">
+    </header>
+
+    <div class="card">
+        <h2>後台集章核對與註銷</h2>
+
+        <button class="btn" id="scan-toggle-btn" onclick="toggleScanner()">📷 開啟相機掃描 QR Code</button>
+        <div id="reader"></div>
+
+        <hr style="margin: 20px 0; border: 0; border-top: 1px solid #ddd;">
+
+        <div>
+            <p style="margin-bottom: 8px; font-weight: bold;">手動輸入集章卡代碼：</p>
+            <input type="text" id="manual-card-id" placeholder="例如：CARD-A1B2C3D"><br>
+            <button class="btn btn-danger" onclick="submitVerification()">確認核對並註銷</button>
+        </div>
+
+        <div id="status-msg">等待輸入或掃描...</div>
+    </div>
+
+    <script>
+        let html5QrCode = null;
+        let isScanning = false;
+
+        async function callGASApi(payload) {
+            try {
+                const configRes = await fetch('api.json');
+                if (!configRes.ok) throw new Error("無法讀取 api.json");
+                const config = await configRes.json();
+                
+                const response = await fetch(config.gas_url, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                const textResult = await response.text();
+                return JSON.parse(textResult);
+            } catch (error) {
+                console.error("API 異常:", error);
+                return { status: "error", message: "連線失敗，請檢查網路或權限。" };
+            }
+        }
+
+        window.onload = function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const cardId = urlParams.get('cardId');
+            if (cardId) {
+                document.getElementById('manual-card-id').value = cardId;
+                verifyAndCancel(cardId);
+            }
+        };
+
+        function toggleScanner() {
+            const readerDiv = document.getElementById('reader');
+            const btn = document.getElementById('scan-toggle-btn');
+
+            if (isScanning) {
+                html5QrCode.stop().then(() => {
+                    readerDiv.style.display = 'none';
+                    btn.innerText = '📷 開啟相機掃描 QR Code';
+                    isScanning = false;
+                });
+            } else {
+                readerDiv.style.display = 'block';
+                html5QrCode = new Html5Qrcode("reader");
+                html5QrCode.start(
+                    { facingMode: "environment" }, 
+                    { fps: 10, qrbox: { width: 200, height: 200 } },
+                    (decodedText) => {
+                        let cardId = decodedText;
+                        if (decodedText.includes('cardId=')) {
+                            const url = new URL(decodedText);
+                            cardId = url.searchParams.get('cardId');
+                        }
+                        
+                        document.getElementById('manual-card-id').value = cardId;
+                        toggleScanner();
+                        verifyAndCancel(cardId);
+                    },
+                    (errorMessage) => {}
+                ).catch(err => {
+                    alert('無法開啟相機，請確認已授予鏡頭權限！');
+                    readerDiv.style.display = 'none';
+                });
+
+                btn.innerText = '🚫 關閉相機';
+                isScanning = true;
+            }
+        }
+
+        function submitVerification() {
+            const cardId = document.getElementById('manual-card-id').value.trim();
+            if (!cardId) {
+                alert('請輸入集章卡代碼！');
+                return;
+            }
+            verifyAndCancel(cardId);
+        }
+
+        async function verifyAndCancel(cardId) {
+            const msgDiv = document.getElementById('status-msg');
+            msgDiv.style.color = '#333';
+            msgDiv.innerText = `⏳ 正在驗證代碼 [${cardId}] ...`;
+
+            const result = await callGASApi({
+                action: "cancelCard",
+                cardId: cardId
+            });
+
+            if (result.status === "success") {
+                msgDiv.innerHTML = `<span style="color:green;">✅ ${result.message}</span>`;
+            } else {
+                msgDiv.innerHTML = `<span style="color:red;">❌ ${result.message}</span>`;
+            }
+        }
+    </script>
+</body>
+</html>

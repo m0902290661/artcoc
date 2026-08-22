@@ -7,6 +7,7 @@
     <!-- 網站 Favicon 小圖示 -->
     <link rel="icon" href="https://jsh.dafuntea.com/%E5%8E%BB%E8%83%8C%E7%9A%84%E4%B8%8B%E8%BC%89.png" type="image/png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
         * { box-sizing: border-box; }
         body {
@@ -59,6 +60,15 @@
             width: 180px;
         }
         
+        #reader {
+            width: 100%;
+            max-width: 320px;
+            margin: 10px auto;
+            border-radius: 12px;
+            overflow: hidden;
+            display: none;
+        }
+
         .grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -112,8 +122,11 @@
     </header>
 
     <div class="btn-group">
+        <button class="btn" id="scan-toggle-btn" onclick="toggleScanner()">📷 掃描關卡 QR Code</button>
         <button class="btn" onclick="showRewardQR()">顯示完成 QR Code</button>
     </div>
+
+    <div id="reader"></div>
 
     <div class="card-input-box">
         <label style="font-size: 14px; font-weight: bold;">集章卡代碼：</label>
@@ -132,6 +145,8 @@
 
     <script>
         const clubsList = ["書法A", "陶藝金工", "書法B", "藍染", "水墨A", "應用美術", "水墨B", "竹編"];
+        let html5QrCode = null;
+        let isScanning = false;
 
         async function callGASApi(payload) {
             try {
@@ -190,6 +205,37 @@
                 }
                 grid.appendChild(box);
             });
+        }
+
+        function toggleScanner() {
+            const readerDiv = document.getElementById('reader');
+            const btn = document.getElementById('scan-toggle-btn');
+
+            if (isScanning) {
+                html5QrCode.stop().then(() => {
+                    readerDiv.style.display = 'none';
+                    btn.innerText = '📷 掃描關卡 QR Code';
+                    isScanning = false;
+                });
+            } else {
+                readerDiv.style.display = 'block';
+                html5QrCode = new Html5Qrcode("reader");
+                html5QrCode.start(
+                    { facingMode: "environment" }, 
+                    { fps: 10, qrbox: { width: 200, height: 200 } },
+                    (decodedText) => {
+                        toggleScanner();
+                        window.location.href = decodedText;
+                    },
+                    (errorMessage) => {}
+                ).catch(err => {
+                    alert('無法開啟相機，請確認已授予鏡頭權限！');
+                    readerDiv.style.display = 'none';
+                });
+
+                btn.innerText = '🚫 關閉相機';
+                isScanning = true;
+            }
         }
 
         function showRewardQR() {

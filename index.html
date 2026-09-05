@@ -153,6 +153,11 @@
             font-size: 15px;
             box-sizing: border-box;
         }
+        .phone-input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
         .map-modal-content {
             background: #fff;
             padding: 15px;
@@ -226,7 +231,7 @@
         <div id="user-display-info" class="user-info-text">載入中...</div>
         <div id="card-id-display" class="card-id-text">代碼：---</div>
         <button class="btn" style="padding: 3px 10px; font-size: 12px;" onclick="switchUser()">切換身份</button>
-        <p style="margin: 8px 0 0 0; font-size: 14px;">集章進度：<span id="progress-display">0 / 0</span></p>
+        <p style="margin: 8px 0 0 0; font-size: 14px;">集章進度：<span id="progress-display">0 / 5</span></p>
     </div>
 
     <div class="btn-group">
@@ -243,8 +248,9 @@
         <div class="modal-content">
             <h3 style="margin-top:0; color:#333;">請輸入資料以開啟集章卡</h3>
             <input type="text" id="student-name-input" placeholder="請輸入貴子弟姓名">
-            <input type="tel" id="phone-input" placeholder="請輸入電話號碼">
-            <button class="btn" style="width:100%; margin-top:10px; background-color:#5b7065; color:white;" onclick="handleLogin()">進入集章卡</button>
+            <input type="tel" id="phone-input" placeholder="請輸入電話號碼 (不含09，共8位數字)" maxlength="10" oninput="formatPhoneInput(this)">
+            <p style="margin: 2px 0 8px 0; font-size: 12px; color: #777;">※ 請勿輸入 09 及任何符號或空格</p>
+            <button class="btn" style="width:100%; margin-top:5px; background-color:#5b7065; color:white;" onclick="handleLogin()">進入集章卡</button>
         </div>
     </div>
 
@@ -272,10 +278,9 @@
         <div class="modal-content">
             <h2 style="margin-top:0; color:#2c3e50;">🎉 恭喜集滿印章！</h2>
             <p style="color:#e67e22; font-weight:bold; font-size:15px; margin: 15px 0;">
-                按讚追蹤弘明幼兒園官方帳號・換取精美小禮
+                按讚弘明幼兒園官方帳號換取精美小禮
             </p>
-            <!-- 官方 Facebook / 社群連結，設定 target="_blank" 新分頁開啟 -->
-            <a href="https://www.instagram.com/nantou_hongming/reels/" target="_blank" class="social-btn">
+            <a href="https://www.facebook.com/holdmean" target="_blank" class="social-btn">
                 👍 弘明幼兒園官方帳號
             </a>
             <br><br>
@@ -303,6 +308,18 @@
 
         function hideLoading() {
             document.getElementById('loading-spinner').style.display = 'none';
+        }
+
+        // 自動過濾非數字，並處理 09 開頭
+        function formatPhoneInput(input) {
+            let val = input.value.replace(/\D/g, ''); // 刪除所有非數字字元
+            if (val.startsWith('09')) {
+                val = val.substring(2); // 自動去掉前綴 09
+            }
+            if (val.length > 8) {
+                val = val.substring(0, 8); // 限制最大長度為 8 位
+            }
+            input.value = val;
         }
 
         async function callGASApi(payload) {
@@ -339,10 +356,26 @@
 
         async function handleLogin() {
             const nameVal = document.getElementById('student-name-input').value.trim();
-            const phoneVal = document.getElementById('phone-input').value.trim();
+            let phoneVal = document.getElementById('phone-input').value.trim();
 
-            if (!nameVal || !phoneVal) {
-                alert('請完整輸入貴子弟姓名與電話號碼！');
+            if (!nameVal) {
+                alert('請輸入貴子弟姓名！');
+                return;
+            }
+
+            // 驗證是否含有非數字
+            if (/\D/.test(phoneVal)) {
+                alert('電話號碼只能包含數字，請勿輸入英文、符號或空格！');
+                return;
+            }
+
+            // 如果家長手動輸入了 09，自動去掉 09
+            if (phoneVal.startsWith('09')) {
+                phoneVal = phoneVal.substring(2);
+            }
+
+            if (!phoneVal) {
+                alert('請輸入電話號碼！');
                 return;
             }
 
@@ -351,7 +384,7 @@
 
             localStorage.setItem('user_student_name', studentName);
             localStorage.setItem('user_phone', phone);
-            localStorage.removeItem('congrats_shown_' + studentName); // 重置彈窗標記
+            localStorage.removeItem('congrats_shown_' + studentName);
 
             document.getElementById('login-modal').style.display = 'none';
             await initUserData(studentName, phone);
@@ -409,7 +442,6 @@
                 grid.appendChild(box);
             });
 
-            // 判斷是否集滿，若達標且尚未提示過，則彈出恭喜視窗
             if (collectedClubs.length >= reqCount) {
                 const shownKey = 'congrats_shown_' + cardId;
                 if (!localStorage.getItem(shownKey)) {

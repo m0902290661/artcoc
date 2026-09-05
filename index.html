@@ -153,11 +153,6 @@
             font-size: 15px;
             box-sizing: border-box;
         }
-        .phone-input-wrapper {
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
         .map-modal-content {
             background: #fff;
             padding: 15px;
@@ -173,7 +168,7 @@
             border-radius: 8px;
         }
 
-        /* 社交媒體按鈕樣式 */
+        /* 官方帳號按鈕 */
         .social-btn {
             display: inline-block;
             background-color: #1877f2;
@@ -191,7 +186,7 @@
             background-color: #145dbf;
         }
 
-        /* 右下角載入動畫元件 */
+        /* 載入提示 */
         #loading-spinner {
             display: none;
             position: fixed;
@@ -248,8 +243,8 @@
         <div class="modal-content">
             <h3 style="margin-top:0; color:#333;">請輸入資料以開啟集章卡</h3>
             <input type="text" id="student-name-input" placeholder="請輸入貴子弟姓名">
-            <input type="tel" id="phone-input" placeholder="請輸入電話號碼 (不含09，共8位數字)" maxlength="10" oninput="formatPhoneInput(this)">
-            <p style="margin: 2px 0 8px 0; font-size: 12px; color: #777;">※ 請勿輸入 09 及任何符號或空格</p>
+            <input type="tel" id="phone-input" placeholder="請輸入完整手機號碼 (例如: 0912345678)" maxlength="10" oninput="formatPhoneInput(this)">
+            <p style="margin: 2px 0 8px 0; font-size: 12px; color: #777;">※ 請勿輸入符號或空格</p>
             <button class="btn" style="width:100%; margin-top:5px; background-color:#5b7065; color:white;" onclick="handleLogin()">進入集章卡</button>
         </div>
     </div>
@@ -310,14 +305,11 @@
             document.getElementById('loading-spinner').style.display = 'none';
         }
 
-        // 自動過濾非數字，並處理 09 開頭
+        // 輸入驗證：自動刪除非數字，限制長度最大 10 碼
         function formatPhoneInput(input) {
-            let val = input.value.replace(/\D/g, ''); // 刪除所有非數字字元
-            if (val.startsWith('09')) {
-                val = val.substring(2); // 自動去掉前綴 09
-            }
-            if (val.length > 8) {
-                val = val.substring(0, 8); // 限制最大長度為 8 位
+            let val = input.value.replace(/\D/g, ''); // 刪除非數字字元
+            if (val.length > 10) {
+                val = val.substring(0, 10);
             }
             input.value = val;
         }
@@ -363,21 +355,18 @@
                 return;
             }
 
-            // 驗證是否含有非數字
             if (/\D/.test(phoneVal)) {
                 alert('電話號碼只能包含數字，請勿輸入英文、符號或空格！');
                 return;
             }
 
-            // 如果家長手動輸入了 09，自動去掉 09
-            if (phoneVal.startsWith('09')) {
-                phoneVal = phoneVal.substring(2);
-            }
-
-            if (!phoneVal) {
-                alert('請輸入電話號碼！');
+            if (phoneVal.length !== 10 || !phoneVal.startsWith('09')) {
+                alert('請輸入正確的 10 位手機號碼（例：0912345678）！');
                 return;
             }
+
+            // 自動將開頭的 09 轉為標準 8 位格式傳給後端，精準確保中間包含 09 的號碼不受影響
+            phoneVal = phoneVal.replace(/^09/, '');
 
             studentName = nameVal;
             phone = phoneVal;

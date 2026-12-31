@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>115 青綠未央 弘明美術教學參觀日</title>
+    <link rel="icon" href="https://jsh.dafuntea.com/%E5%8E%BB%E8%83%8C%E7%9A%84%E4%B8%8B%E8%BC%89.png" type="image/png">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 10px 0;
+            font-family: sans-serif;
+            background-color: #f5f2e6;
+            position: relative;
+            min-height: 100vh;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url('background.png');
+            background-size: cover;
+            background-position: center;
+            opacity: 0.2;
+            z-index: -1;
+        }
+
+        header {
+            text-align: center;
+            position: relative;
+            padding-top: 10px;
+        }
+
+        header img {
+            height: 100px;
+            max-width: 80%;
+            object-fit: contain;
+        }
+
+        .map-btn-top {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background-color: #5b7065;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            z-index: 10;
+        }
+
+        .btn-group {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            background-color: #e0dacb;
+            border: 1px solid #c5bea8;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-input-box {
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        .user-info-text {
+            font-size: 15px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        .card-id-text {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 6px;
+        }
+
+        #reader {
+            width: 100%;
+            max-width: 320px;
+            margin: 10px auto;
+            border-radius: 12px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            max-width: 400px;
+            margin: 15px auto;
+            padding: 0 10px;
+        }
+
+        .stamp-box {
+            width: 100%;
+            height: 110px;
+            background-color: rgba(202, 197, 181, 0.7);
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .stamp-box img {
+            max-width: 75%;
+            max-height: 70%;
+            object-fit: contain;
+            background: transparent;
+        }
+
+        .stamp-title {
+            font-size: 12px;
+            margin-top: 4px;
+            color: #444;
+            background: transparent;
+            font-weight: bold;
+        }
+
+        /* 彈窗通用樣式 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: #fff;
+            padding: 20px;
+            border-radius: 16px;
+            max-width: 90%;
+            width: 340px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-content input {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            font-size: 15px;
+            box-sizing: border-box;
+        }
+
+        .map-modal-content {
+            background: #fff;
+            padding: 15px;
+            border-radius: 16px;
+            max-width: 95%;
+            max-height: 90vh;
+            overflow: auto;
+            text-align: center;
+        }
+
+        .map-modal-content img {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+
+        /* 官方帳號按鈕 */
+        .social-btn {
+            display: inline-block;
+            background-color: #1877f2;
+            color: white;
+            text-decoration: none;
+            padding: 12px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+            font-size: 15px;
+            margin-top: 15px;
+            box-shadow: 0 4px 10px rgba(24, 119, 242, 0.3);
+            transition: background-color 0.2s;
+        }
+
+        .social-btn:hover {
+            background-color: #145dbf;
+        }
+
+        /* 載入提示 */
+        #loading-spinner {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.75);
+            color: #fff;
+            padding: 10px 16px;
+            border-radius: 30px;
+            font-size: 13px;
+            align-items: center;
+            gap: 10px;
+            z-index: 200;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .spinner-icon {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #ffffff;
+            border-top: 2px solid transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <button class="map-btn-top" onclick="openMapModal()">🗺️ 校園地圖</button>
+        <img src="title.png" alt="弘明美術教學參觀日 青綠未央">
+    </header>
+
+    <div class="card-input-box">
+        <div id="user-display-info" class="user-info-text">載入中...</div>
+        <div id="card-id-display" class="card-id-text">代碼：---</div>
+        <button class="btn" style="padding: 3px 10px; font-size: 12px;" onclick="switchUser()">切換身份</button>
+        <p style="margin: 8px 0 0 0; font-size: 14px;">集章進度：<span id="progress-display">0 / 5</span></p>
+    </div>
+
+    <div class="btn-group">
+        <button class="btn" id="scan-toggle-btn" onclick="toggleScanner()">📷 掃描關卡 QR Code</button>
+        <button class="btn" onclick="showRewardQR()">顯示完成 QR Code</button>
+    </div>
+
+    <div id="reader"></div>
+
+    <div class="grid" id="stamp-grid"></div>
+
+    <!-- 家長登入彈窗 -->
+    <div id="login-modal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-top:0; color:#333;">請輸入資料以開啟集章卡</h3>
+            <input type="text" id="student-name-input" placeholder="請輸入貴子弟姓名">
+            <input type="tel" id="phone-input" placeholder="請輸入完整手機號碼 (例如: 0912345678)" maxlength="10"
+                oninput="formatPhoneInput(this)">
+            <p style="margin: 2px 0 8px 0; font-size: 12px; color: #777;">※ 請勿輸入符號或空格</p>
+            <button class="btn" style="width:100%; margin-top:5px; background-color:#5b7065; color:white;"
+                onclick="handleLogin()">進入集章卡</button>
+        </div>
+    </div>
+
+    <!-- 出示QR Code彈窗 -->
+    <div id="qrcode-modal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-top:0;">出示給工作人員核對</h3>
+            <div id="qrcode" style="display:flex; justify-content:center; margin:15px 0;"></div>
+            <button class="btn" onclick="document.getElementById('qrcode-modal').style.display='none'">關閉</button>
+        </div>
+    </div>
+
+    <!-- 校園地圖彈窗 -->
+    <div id="map-modal" class="modal">
+        <div class="map-modal-content">
+            <h3 style="margin-top:0;">校園地圖</h3>
+            <img src="校園地圖.png" alt="校園地圖">
+            <br><br>
+            <button class="btn" onclick="document.getElementById('map-modal').style.display='none'">關閉</button>
+        </div>
+    </div>
+
+    <!-- 恭喜集滿彈窗 -->
+    <div id="congrats-modal" class="modal">
+        <div class="modal-content">
+            <h2 style="margin-top:0; color:#2c3e50;">🎉 恭喜集滿印章！</h2>
+            <p style="color:#e67e22; font-weight:bold; font-size:15px; margin: 15px 0;">
+                按讚弘明幼兒園官方帳號換取精美小禮
+            </p>
+            <a href="https://www.facebook.com/holdmean" target="_blank" class="social-btn">
+                👍 弘明幼兒園官方帳號
+            </a>
+            <br><br>
+            <button class="btn" onclick="document.getElementById('congrats-modal').style.display='none'">關閉</button>
+        </div>
+    </div>
+
+    <!-- 右下角載入動畫提示 -->
+    <div id="loading-spinner">
+        <div class="spinner-icon"></div>
+        <span>資料更新中...</span>
+    </div>
+
+    <script>
+        const clubsList = ["書法A", "陶藝金工", "書法B", "藍染", "水墨A", "應用美術", "水墨B", "竹編", "生活科技", "家政", "兒童美術"];
+        let html5QrCode = null;
+        let isScanning = false;
+        let cardId = "";
+
+        function showLoading() {
+            document.getElementById('loading-spinner').style.display = 'flex';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading-spinner').style.display = 'none';
+        }
+
+        async function callBackendApi(payload) {
+            showLoading();
+            try {
+                const configRes = await fetch('api.json');
+                if (!configRes.ok) throw new Error("無法讀取 api.json");
+                const config = await configRes.json();
+
+                const response = await fetch(config.api_url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                return await response.json();
+            } catch (error) {
+                console.error("API 異常:", error);
+                return { status: "error", message: "無法連線至 API" };
+            } finally {
+                hideLoading();
+            }
+        }
+
+        window.onload = function () {
+            const savedCardId = localStorage.getItem('user_card_id') || "";
+            initUserData(savedCardId);
+        };
+
+        function switchUser() {
+            localStorage.removeItem('user_card_id');
+            initUserData("");
+        }
+
+        async function initUserData(existingCardId) {
+            const res = await callBackendApi({
+                action: "getOrCreateUser",
+                cardId: existingCardId
+            });
+
+            if (res.status === "success") {
+                cardId = res.cardId;
+                localStorage.setItem('user_card_id', cardId);
+                document.getElementById('user-display-info').innerText = `裝置：${res.deviceType} (${res.ipAddress})`;
+                document.getElementById('card-id-display').innerText = `卡號代碼：${cardId}`;
+                loadStamps();
+            } else {
+                document.getElementById('user-display-info').innerText = "連線失敗";
+                alert(res.message || "讀取資料失敗");
+            }
+        }
+
+        async function loadStamps() {
+            if (!cardId) return;
+            const data = await callBackendApi({ action: "getStamps", cardId: cardId });
+            const grid = document.getElementById('stamp-grid');
+            grid.innerHTML = '';
+
+            const collectedClubs = data.clubs || [];
+            const reqCount = data.requiredStamps || 5;
+
+            document.getElementById('progress-display').innerText = `${collectedClubs.length} / ${reqCount} (滿 ${reqCount} 個可兌換)`;
+
+            clubsList.forEach(club => {
+                const box = document.createElement('div');
+                box.className = 'stamp-box';
+
+                if (collectedClubs.includes(club)) {
+                    box.style.backgroundColor = 'rgba(224, 218, 208, 0.9)';
+                    box.innerHTML = `<img src="${club}.png" alt="${club}"><div class="stamp-title">${club}</div>`;
+                } else {
+                    box.innerHTML = `<div class="stamp-title">${club}</div>`;
+                }
+                grid.appendChild(box);
+            });
+
+            if (collectedClubs.length >= reqCount) {
+                const shownKey = 'congrats_shown_' + cardId;
+                if (!localStorage.getItem(shownKey)) {
+                    document.getElementById('congrats-modal').style.display = 'flex';
+                    localStorage.setItem(shownKey, 'true');
+                }
+            }
+        }
+
+        function toggleScanner() {
+            const readerDiv = document.getElementById('reader');
+            const btn = document.getElementById('scan-toggle-btn');
+
+            if (isScanning) {
+                html5QrCode.stop().then(() => {
+                    readerDiv.style.display = 'none';
+                    btn.innerText = '掃描關卡 QR Code';
+                    isScanning = false;
+                });
+            } else {
+                readerDiv.style.display = 'block';
+                html5QrCode = new Html5Qrcode("reader");
+                html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 200, height: 200 } },
+                    (decodedText) => {
+                        toggleScanner();
+                        window.location.href = decodedText;
+                    },
+                    (errorMessage) => { }
+                ).catch(err => {
+                    alert('無法開啟相機，請確認已授予鏡頭權限！');
+                    readerDiv.style.display = 'none';
+                });
+
+                btn.innerText = '關閉相機';
+                isScanning = true;
+            }
+        }
+
+        function showRewardQR() {
+            if (!cardId) {
+                alert("尚未取得卡號，請重新整理！");
+                return;
+            }
+            const modal = document.getElementById('qrcode-modal');
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+
+            const verifyUrl = `${window.location.origin}${window.location.pathname.replace('index.html', '')}admin.html?cardId=${cardId}`;
+            new QRCode(qrContainer, { text: verifyUrl, width: 160, height: 160 });
+            modal.style.display = 'flex';
+        }
+
+        function openMapModal() {
+            document.getElementById('map-modal').style.display = 'flex';
+        }
+    </script>
+</body>
+
+</html>

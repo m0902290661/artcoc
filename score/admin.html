@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>後台集章核對與資料庫管理</title>
+    <!-- 網站 Favicon 小圖示 -->
+    <link rel="icon" href="https://jsh.dafuntea.com/%E5%8E%BB%E8%83%8C%E7%9A%84%E4%B8%8B%E8%BC%89.png" type="image/png">
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px 10px;
+            font-family: sans-serif;
+            background-color: #f5f2e6;
+            text-align: center;
+            position: relative;
+            min-height: 100vh;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url('background.png');
+            background-size: cover;
+            background-position: center;
+            opacity: 0.2;
+            z-index: -1;
+        }
+
+        header img {
+            height: 100px;
+            max-width: 90%;
+            object-fit: contain;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.85);
+            max-width: 420px;
+            margin: 15px auto;
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-wide {
+            max-width: 960px;
+            text-align: left;
+        }
+
+        .btn {
+            background-color: #d8d2be;
+            border: 1px solid #b5af9c;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            margin: 4px;
+        }
+
+        .btn-sm {
+            padding: 4px 10px;
+            font-size: 12px;
+            border-radius: 12px;
+        }
+
+        .btn-primary {
+            background-color: #5b7065;
+            color: white;
+            border: none;
+        }
+
+        .btn-danger {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+        }
+
+        input[type="text"], select {
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+            margin: 4px;
+        }
+
+        #manual-card-id {
+            width: 70%;
+            font-size: 16px;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        #reader {
+            width: 100%;
+            max-width: 320px;
+            margin: 10px auto;
+            border-radius: 12px;
+            overflow: hidden;
+            display: none;
+        }
+
+        #status-msg {
+            margin-top: 15px;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            margin-top: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(255, 255, 255, 0.9);
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        th {
+            background-color: #e8e3d3;
+            color: #333;
+        }
+
+        .status-valid {
+            color: #1e7e34;
+            font-weight: bold;
+        }
+
+        .status-canceled {
+            color: #c0392b;
+            font-weight: bold;
+        }
+
+        .section-title {
+            margin: 18px 0 8px 0;
+            font-size: 16px;
+            border-left: 4px solid #5b7065;
+            padding-left: 8px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <img src="title.png" alt="標頭圖片">
+    </header>
+
+    <div class="card">
+        <h2>後台集章核對與註銷</h2>
+
+        <button class="btn" id="scan-toggle-btn" onclick="toggleScanner()">開啟相機掃描 QR Code</button>
+        <div id="reader"></div>
+
+        <hr style="margin: 20px 0; border: 0; border-top: 1px solid #ddd;">
+
+        <div>
+            <p style="margin-bottom: 8px; font-weight: bold;">手動輸入集章卡代碼：</p>
+            <input type="text" id="manual-card-id" placeholder="例如：CARD-A1B2C3D"><br>
+            <button class="btn btn-danger" onclick="submitVerification()">確認核對並註銷</button>
+        </div>
+
+        <div id="status-msg">等待輸入或掃描...</div>
+    </div>
+
+    <div class="card card-wide">
+        <div class="toolbar">
+            <h2 style="margin: 0;">集章紀錄與資料庫管理</h2>
+            <div>
+                <input type="text" id="filter-input" placeholder="篩選卡號 / IP / 關卡" oninput="renderTables()">
+                <button class="btn btn-primary" onclick="loadAllData()">重新整理資料</button>
+            </div>
+        </div>
+
+        <div style="background: rgba(232, 227, 211, 0.45); padding: 10px; border-radius: 10px; margin-bottom: 12px;">
+            <strong>手動補登集章：</strong>
+            <input type="text" id="add-stamp-card-id" placeholder="輸入卡號 (如 CARD-XXXXXXX)" style="width: 210px;">
+            <select id="add-stamp-club"></select>
+            <button class="btn btn-primary btn-sm" onclick="adminAddStamp()">新增集章</button>
+        </div>
+
+        <div class="section-title">卡片清單（共 <span id="cards-count">0</span> 張）</div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>卡號</th>
+                        <th>IP 位址</th>
+                        <th>裝置類型</th>
+                        <th>進度</th>
+                        <th>狀態</th>
+                        <th>建立時間</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="cards-tbody">
+                    <tr><td colspan="7" style="text-align:center;">載入中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="section-title">集章明細（共 <span id="stamps-count">0</span> 筆）</div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>卡號</th>
+                        <th>關卡</th>
+                        <th>IP 位址</th>
+                        <th>裝置類型</th>
+                        <th>狀態</th>
+                        <th>蓋章時間</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="stamps-tbody">
+                    <tr><td colspan="8" style="text-align:center;">載入中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const clubsList = ["書法A", "陶藝金工", "書法B", "藍染", "水墨A", "應用美術", "水墨B", "竹編", "生活科技", "家政", "兒童美術"];
+        let html5QrCode = null;
+        let isScanning = false;
+        let cachedCards = [];
+        let cachedStamps = [];
+        let requiredStamps = 10;
+
+        async function ensureAdminLogin() {
+            let token = sessionStorage.getItem('admin_token');
+            if (token) return token;
+
+            const username = prompt('請輸入管理員帳號：');
+            if (!username) return '';
+            const password = prompt('請輸入管理員密碼：');
+            if (!password) return '';
+
+            try {
+                const configRes = await fetch('api.json');
+                if (!configRes.ok) throw new Error("無法讀取 api.json");
+                const config = await configRes.json();
+
+                const res = await fetch(config.api_url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'adminLogin',
+                        username: username.trim(),
+                        password: password
+                    })
+                });
+                const data = await res.json();
+                if (res.ok && data.status === 'success' && data.token) {
+                    sessionStorage.setItem('admin_token', data.token);
+                    return data.token;
+                } else {
+                    alert(data.message || '帳號或密碼錯誤');
+                    return '';
+                }
+            } catch (error) {
+                console.error("登入異常:", error);
+                alert('連線失敗，無法進行登入驗證');
+                return '';
+            }
+        }
+
+        async function callBackendApi(payload) {
+            try {
+                const configRes = await fetch('api.json');
+                if (!configRes.ok) throw new Error("無法讀取 api.json");
+                const config = await configRes.json();
+
+                const token = await ensureAdminLogin();
+                if (!token) {
+                    return { status: "error", message: "未登入管理員帳號。" };
+                }
+
+                const response = await fetch(config.api_url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Token': token
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.status === 401) {
+                    sessionStorage.removeItem('admin_token');
+                    return { status: "error", message: "登入已失效，請重新整理頁面並重新登入。" };
+                }
+                return await response.json();
+            } catch (error) {
+                console.error("API 異常:", error);
+                return { status: "error", message: "連線失敗，請檢查網路或後端服務是否已啟動。" };
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function initClubSelect() {
+            const sel = document.getElementById('add-stamp-club');
+            sel.innerHTML = clubsList.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        }
+
+        window.onload = async function () {
+            initClubSelect();
+            await loadAllData();
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const cardId = urlParams.get('cardId');
+            if (cardId) {
+                document.getElementById('manual-card-id').value = cardId;
+                verifyAndCancel(cardId);
+            }
+        };
+
+        function toggleScanner() {
+            const readerDiv = document.getElementById('reader');
+            const btn = document.getElementById('scan-toggle-btn');
+
+            if (isScanning) {
+                html5QrCode.stop().then(() => {
+                    readerDiv.style.display = 'none';
+                    btn.innerText = '開啟相機掃描 QR Code';
+                    isScanning = false;
+                });
+            } else {
+                readerDiv.style.display = 'block';
+                html5QrCode = new Html5Qrcode("reader");
+                html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 200, height: 200 } },
+                    (decodedText) => {
+                        let cardId = decodedText;
+                        if (decodedText.includes('cardId=')) {
+                            const url = new URL(decodedText);
+                            cardId = url.searchParams.get('cardId');
+                        }
+
+                        document.getElementById('manual-card-id').value = cardId;
+                        toggleScanner();
+                        verifyAndCancel(cardId);
+                    },
+                    (errorMessage) => { }
+                ).catch(err => {
+                    alert('無法開啟相機，請確認已授予鏡頭權限！');
+                    readerDiv.style.display = 'none';
+                });
+
+                btn.innerText = '關閉相機';
+                isScanning = true;
+            }
+        }
+
+        function submitVerification() {
+            const cardId = document.getElementById('manual-card-id').value.trim();
+            if (!cardId) {
+                alert('請輸入集章卡代碼！');
+                return;
+            }
+            verifyAndCancel(cardId);
+        }
+
+        async function verifyAndCancel(cardId) {
+            const msgDiv = document.getElementById('status-msg');
+            msgDiv.style.color = '#333';
+            msgDiv.innerText = `正在驗證代碼 [${cardId}] ...`;
+
+            const result = await callBackendApi({
+                action: "cancelCard",
+                cardId: cardId
+            });
+
+            if (result.status === "success") {
+                msgDiv.innerHTML = `<span style="color:green;">${escapeHtml(result.message)}</span>`;
+                loadAllData();
+            } else {
+                msgDiv.innerHTML = `<span style="color:red;">${escapeHtml(result.message)}</span>`;
+            }
+        }
+
+        async function loadAllData() {
+            const res = await callBackendApi({ action: "listAllData" });
+            if (res.status !== "success") {
+                document.getElementById('cards-tbody').innerHTML = `<tr><td colspan="7" style="text-align:center;color:red;">${escapeHtml(res.message)}</td></tr>`;
+                document.getElementById('stamps-tbody').innerHTML = `<tr><td colspan="8" style="text-align:center;color:red;">${escapeHtml(res.message)}</td></tr>`;
+                return;
+            }
+            cachedCards = res.cards || [];
+            cachedStamps = res.stamps || [];
+            requiredStamps = res.requiredStamps || 10;
+            renderTables();
+        }
+
+        function renderTables() {
+            const keyword = document.getElementById('filter-input').value.trim().toLowerCase();
+
+            const stampCountMap = {};
+            cachedStamps.forEach(s => {
+                stampCountMap[s.card_id] = (stampCountMap[s.card_id] || 0) + 1;
+            });
+
+            const filteredCards = cachedCards.filter(c => {
+                if (!keyword) return true;
+                return (
+                    c.card_id.toLowerCase().includes(keyword) ||
+                    c.ip_address.toLowerCase().includes(keyword) ||
+                    c.device_type.toLowerCase().includes(keyword) ||
+                    c.status.toLowerCase().includes(keyword)
+                );
+            });
+
+            const filteredStamps = cachedStamps.filter(s => {
+                if (!keyword) return true;
+                return (
+                    s.card_id.toLowerCase().includes(keyword) ||
+                    s.club.toLowerCase().includes(keyword) ||
+                    s.ip_address.toLowerCase().includes(keyword) ||
+                    s.status.toLowerCase().includes(keyword)
+                );
+            });
+
+            document.getElementById('cards-count').innerText = filteredCards.length;
+            document.getElementById('stamps-count').innerText = filteredStamps.length;
+
+            const cardsTbody = document.getElementById('cards-tbody');
+            if (filteredCards.length === 0) {
+                cardsTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">尚無符合的卡片資料</td></tr>';
+            } else {
+                cardsTbody.innerHTML = filteredCards.map(c => {
+                    const cnt = stampCountMap[c.card_id] || 0;
+                    const statusClass = c.status === '有效' ? 'status-valid' : 'status-canceled';
+                    const nextStatus = c.status === '有效' ? '已註銷' : '有效';
+                    const toggleBtnText = c.status === '有效' ? '設為已註銷' : '恢復有效';
+                    return `
+                        <tr>
+                            <td>${escapeHtml(c.card_id)}</td>
+                            <td>${escapeHtml(c.ip_address)}</td>
+                            <td>${escapeHtml(c.device_type)}</td>
+                            <td>${cnt} / ${requiredStamps}</td>
+                            <td class="${statusClass}">${escapeHtml(c.status)}</td>
+                            <td>${escapeHtml(c.created_at)}</td>
+                            <td>
+                                <button class="btn btn-sm" onclick="fillAddStamp('${escapeHtml(c.card_id)}')">補登</button>
+                                <button class="btn btn-sm btn-primary" onclick="updateCardStatus('${escapeHtml(c.card_id)}', '${nextStatus}')">${toggleBtnText}</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteCard('${escapeHtml(c.card_id)}')">刪除</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            const stampsTbody = document.getElementById('stamps-tbody');
+            if (filteredStamps.length === 0) {
+                stampsTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">尚無符合的集章紀錄</td></tr>';
+            } else {
+                stampsTbody.innerHTML = filteredStamps.map(s => {
+                    const statusClass = s.status === '有效' ? 'status-valid' : 'status-canceled';
+                    return `
+                        <tr>
+                            <td>${escapeHtml(s.id)}</td>
+                            <td>${escapeHtml(s.card_id)}</td>
+                            <td>${escapeHtml(s.club)}</td>
+                            <td>${escapeHtml(s.ip_address)}</td>
+                            <td>${escapeHtml(s.device_type)}</td>
+                            <td class="${statusClass}">${escapeHtml(s.status)}</td>
+                            <td>${escapeHtml(s.created_at)}</td>
+                            <td>
+                                <button class="btn btn-sm btn-danger" onclick="deleteStamp(${Number(s.id)})">刪除</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
+        function fillAddStamp(cardId) {
+            document.getElementById('add-stamp-card-id').value = cardId;
+            document.getElementById('add-stamp-card-id').focus();
+        }
+
+        async function updateCardStatus(cardId, newStatus) {
+            if (!confirm(`確定要將卡片 ${cardId} 改為「${newStatus}」嗎？`)) return;
+            const res = await callBackendApi({
+                action: "updateCardStatus",
+                cardId: cardId,
+                status: newStatus
+            });
+            alert(res.message);
+            loadAllData();
+        }
+
+        async function deleteCard(cardId) {
+            if (!confirm(`確定要刪除卡片 ${cardId} 及其所有集章紀錄嗎？此動作無法復原。`)) return;
+            const res = await callBackendApi({
+                action: "deleteCard",
+                cardId: cardId
+            });
+            alert(res.message);
+            loadAllData();
+        }
+
+        async function adminAddStamp() {
+            const cardId = document.getElementById('add-stamp-card-id').value.trim();
+            const club = document.getElementById('add-stamp-club').value;
+            if (!cardId) {
+                alert('請輸入卡號！');
+                return;
+            }
+            const res = await callBackendApi({
+                action: "adminAddStamp",
+                cardId: cardId,
+                club: club
+            });
+            alert(res.message);
+            if (res.status === "success") {
+                loadAllData();
+            }
+        }
+
+        async function deleteStamp(stampId) {
+            if (!confirm(`確定要刪除 ID 為 ${stampId} 的集章紀錄嗎？`)) return;
+            const res = await callBackendApi({
+                action: "deleteStamp",
+                stampId: stampId
+            });
+            alert(res.message);
+            loadAllData();
+        }
+    </script>
+</body>
+
+</html>

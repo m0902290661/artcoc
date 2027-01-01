@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>後台集章核對與資料庫管理</title>
+    <title>後台</title>
     <!-- 網站 Favicon 小圖示 -->
     <link rel="icon" href="https://jsh.dafuntea.com/%E5%8E%BB%E8%83%8C%E7%9A%84%E4%B8%8B%E8%BC%89.png" type="image/png">
     <script src="https://unpkg.com/html5-qrcode"></script>
@@ -86,7 +86,8 @@
             border: none;
         }
 
-        input[type="text"], select {
+        input[type="text"],
+        select {
             padding: 8px 10px;
             border-radius: 10px;
             border: 1px solid #ccc;
@@ -137,7 +138,8 @@
             font-size: 13px;
         }
 
-        th, td {
+        th,
+        td {
             padding: 8px 10px;
             border-bottom: 1px solid #ddd;
             text-align: left;
@@ -169,83 +171,90 @@
 </head>
 
 <body>
+    <div id="body">
 
-    <header>
-        <img src="title.png" alt="標頭圖片">
-    </header>
+        <header>
+            <img src="title.png" alt="標頭圖片">
+        </header>
 
-    <div class="card">
-        <h2>後台集章核對與註銷</h2>
+        <div class="card">
+            <h2>後台集章核對與註銷</h2>
 
-        <button class="btn" id="scan-toggle-btn" onclick="toggleScanner()">開啟相機掃描 QR Code</button>
-        <div id="reader"></div>
+            <button class="btn" id="scan-toggle-btn" onclick="toggleScanner()">開啟相機掃描 QR Code</button>
+            <div id="reader"></div>
 
-        <hr style="margin: 20px 0; border: 0; border-top: 1px solid #ddd;">
+            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #ddd;">
 
-        <div>
-            <p style="margin-bottom: 8px; font-weight: bold;">手動輸入集章卡代碼：</p>
-            <input type="text" id="manual-card-id" placeholder="例如：CARD-A1B2C3D"><br>
-            <button class="btn btn-danger" onclick="submitVerification()">確認核對並註銷</button>
-        </div>
-
-        <div id="status-msg">等待輸入或掃描...</div>
-    </div>
-
-    <div class="card card-wide">
-        <div class="toolbar">
-            <h2 style="margin: 0;">集章紀錄與資料庫管理</h2>
             <div>
-                <input type="text" id="filter-input" placeholder="篩選卡號 / IP / 關卡" oninput="renderTables()">
-                <button class="btn btn-primary" onclick="loadAllData()">重新整理資料</button>
+                <p style="margin-bottom: 8px; font-weight: bold;">手動輸入集章卡代碼：</p>
+                <input type="text" id="manual-card-id" placeholder="例如：CARD-A1B2C3D"><br>
+                <button class="btn btn-danger" onclick="submitVerification()">確認核對並註銷</button>
             </div>
+
+            <div id="status-msg">等待輸入或掃描...</div>
         </div>
 
-        <div style="background: rgba(232, 227, 211, 0.45); padding: 10px; border-radius: 10px; margin-bottom: 12px;">
-            <strong>手動補登集章：</strong>
-            <input type="text" id="add-stamp-card-id" placeholder="輸入卡號 (如 CARD-XXXXXXX)" style="width: 210px;">
-            <select id="add-stamp-club"></select>
-            <button class="btn btn-primary btn-sm" onclick="adminAddStamp()">新增集章</button>
-        </div>
+        <div class="card card-wide">
+            <div class="toolbar">
+                <h2 style="margin: 0;">集章紀錄與資料庫管理</h2>
+                <div>
+                    <input type="text" id="filter-input" placeholder="篩選卡號 / IP / 關卡" oninput="renderTables()">
+                    <button class="btn btn-primary" onclick="loadAllData()">重新整理資料</button>
+                </div>
+            </div>
 
-        <div class="section-title">卡片清單（共 <span id="cards-count">0</span> 張）</div>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>卡號</th>
-                        <th>IP 位址</th>
-                        <th>裝置類型</th>
-                        <th>進度</th>
-                        <th>狀態</th>
-                        <th>建立時間</th>
-                        <th>操作</th>
-                    </tr>
-                </thead>
-                <tbody id="cards-tbody">
-                    <tr><td colspan="7" style="text-align:center;">載入中...</td></tr>
-                </tbody>
-            </table>
-        </div>
+            <div
+                style="background: rgba(232, 227, 211, 0.45); padding: 10px; border-radius: 10px; margin-bottom: 12px;">
+                <strong>手動補登集章：</strong>
+                <input type="text" id="add-stamp-card-id" placeholder="輸入卡號 (如 CARD-XXXXXXX)" style="width: 210px;">
+                <select id="add-stamp-club"></select>
+                <button class="btn btn-primary btn-sm" onclick="adminAddStamp()">新增集章</button>
+            </div>
 
-        <div class="section-title">集章明細（共 <span id="stamps-count">0</span> 筆）</div>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>卡號</th>
-                        <th>關卡</th>
-                        <th>IP 位址</th>
-                        <th>裝置類型</th>
-                        <th>狀態</th>
-                        <th>蓋章時間</th>
-                        <th>操作</th>
-                    </tr>
-                </thead>
-                <tbody id="stamps-tbody">
-                    <tr><td colspan="8" style="text-align:center;">載入中...</td></tr>
-                </tbody>
-            </table>
+            <div class="section-title">卡片清單（共 <span id="cards-count">0</span> 張）</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>卡號</th>
+                            <th>IP 位址</th>
+                            <th>裝置類型</th>
+                            <th>進度</th>
+                            <th>狀態</th>
+                            <th>建立時間</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cards-tbody">
+                        <tr>
+                            <td colspan="7" style="text-align:center;">載入中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="section-title">集章明細（共 <span id="stamps-count">0</span> 筆）</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>卡號</th>
+                            <th>關卡</th>
+                            <th>IP 位址</th>
+                            <th>裝置類型</th>
+                            <th>狀態</th>
+                            <th>蓋章時間</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stamps-tbody">
+                        <tr>
+                            <td colspan="8" style="text-align:center;">載入中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 
@@ -303,6 +312,7 @@
 
                 const token = await ensureAdminLogin();
                 if (!token) {
+                    document.getElementById('body').innerHTML='驗證失敗';
                     return { status: "error", message: "未登入管理員帳號。" };
                 }
 
